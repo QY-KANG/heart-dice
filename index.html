@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#ff6b81">
+<title>心动骰子 · 情侣真心话大冒险</title>
+<style>
+  :root{
+    --pink:#ff6b81; --rose:#ff8fa3; --deep:#e8556e;
+    --cream:#fff5f7; --blush:#ffe3ea; --accent:#ffb3c1;
+    --ink:#5a3a42; --muted:#a97b86; --card:#ffffff;
+    --shadow:0 10px 30px rgba(232,85,110,.16);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+    color:var(--ink);
+    background:linear-gradient(160deg,#fff0f4 0%,#ffe3ea 45%,#ffd9e3 100%);
+    min-height:100vh;overflow-x:hidden;position:relative;
+  }
+  /* 漂浮爱心背景 */
+  .bg-hearts{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+  .bg-hearts span{position:absolute;color:rgba(255,107,129,.14);font-size:26px;animation:float 9s linear infinite}
+  @keyframes float{0%{transform:translateY(0) rotate(0);opacity:0}10%{opacity:1}90%{opacity:1}100%{transform:translateY(-120vh) rotate(40deg);opacity:0}}
+
+  .wrap{position:relative;z-index:1;max-width:460px;margin:0 auto;padding:20px 16px 40px}
+
+  header{text-align:center;margin-bottom:18px}
+  .logo{font-size:30px;font-weight:800;letter-spacing:1px;color:var(--deep)}
+  .logo b{color:var(--pink)}
+  .subtitle{font-size:13px;color:var(--muted);margin-top:4px;letter-spacing:2px}
+
+  /* 记分板 */
+  .scoreboard{display:flex;align-items:stretch;gap:10px;margin-bottom:18px}
+  .player{
+    flex:1;background:var(--card);border-radius:20px;padding:14px 10px 12px;
+    box-shadow:var(--shadow);text-align:center;border:2px solid transparent;transition:.25s;
+  }
+  .player.active{border-color:var(--pink);transform:translateY(-2px)}
+  .player .avatar{font-size:30px;line-height:1}
+  .player .pname{font-size:14px;font-weight:700;margin-top:6px}
+  .player .pscore{font-size:26px;font-weight:800;color:var(--pink);margin:2px 0}
+  .player .pscore small{font-size:12px;color:var(--muted);font-weight:500}
+  .pass-badge{display:inline-block;font-size:11px;color:var(--muted);background:#fff0f3;border-radius:20px;padding:2px 10px;margin-top:2px}
+  .pass-badge.empty{opacity:.45}
+  .vs{align-self:center;font-size:13px;font-weight:800;color:var(--accent);letter-spacing:1px}
+
+  /* 尺度选择 */
+  .section-title{font-size:12px;color:var(--muted);letter-spacing:1px;margin:0 0 8px 4px;font-weight:600}
+  .levels{display:flex;gap:8px;margin-bottom:20px}
+  .level{
+    flex:1;text-align:center;padding:9px 4px;border-radius:14px;background:rgba(255,255,255,.7);
+    border:1.5px solid #f7d7de;cursor:pointer;transition:.2s;font-size:12px;font-weight:600;color:var(--muted);
+  }
+  .level .ico{display:block;font-size:18px;margin-bottom:2px}
+  .level.on{background:linear-gradient(135deg,var(--pink),var(--rose));color:#fff;border-color:transparent;box-shadow:0 6px 16px rgba(255,107,129,.35)}
+  .level.locked{opacity:.4}
+
+  /* 骰子区 */
+  .dice-area{
+    background:var(--card);border-radius:26px;padding:22px 14px 18px;box-shadow:var(--shadow);
+    margin-bottom:16px;position:relative;overflow:hidden;
+  }
+  .dice-area::before{content:"";position:absolute;top:-40px;left:-40px;width:120px;height:120px;background:radial-gradient(circle,#ffe0e7,transparent 70%);border-radius:50%}
+  .dice-row{display:flex;justify-content:space-around;align-items:flex-start;gap:6px}
+  .die-col{display:flex;flex-direction:column;align-items:center;flex:1}
+  .die-label{font-size:11px;color:var(--muted);margin-bottom:12px;font-weight:600;letter-spacing:1px}
+  .die-tilt{perspective:500px;transform:rotateX(-8deg);transform-style:preserve-3d;width:76px;height:76px}
+  .die-cube{width:100%;height:100%;position:relative;transform-style:preserve-3d;transition:transform 1.9s cubic-bezier(.18,.75,.2,1)}
+  .die-face{
+    position:absolute;width:76px;height:76px;border-radius:18px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:linear-gradient(145deg,#ff8fa3,#ff6b81);color:#fff;
+    box-shadow:inset 0 2px 6px rgba(255,255,255,.4),0 6px 14px rgba(232,85,110,.35);
+    backface-visibility:hidden;border:1px solid rgba(255,255,255,.5);
+  }
+  .die-face .f-ico{font-size:26px;line-height:1}
+  .die-face .f-txt{font-size:10px;font-weight:700;margin-top:3px;letter-spacing:.5px}
+  .die-face.deco{background:linear-gradient(145deg,#ffc2ce,#ff9db0)}
+  .f0{transform:rotateY(0deg) translateZ(38px)}
+  .f1{transform:rotateY(90deg) translateZ(38px)}
+  .f2{transform:rotateY(180deg) translateZ(38px)}
+  .f3{transform:rotateY(-90deg) translateZ(38px)}
+  .f4{transform:rotateX(90deg) translateZ(38px)}
+  .f5{transform:rotateX(-90deg) translateZ(38px)}
+
+  .roll-btn{
+    display:block;width:100%;margin-top:20px;padding:15px;border:0;border-radius:18px;
+    background:linear-gradient(135deg,var(--pink),var(--deep));color:#fff;font-size:17px;font-weight:800;
+    letter-spacing:2px;cursor:pointer;box-shadow:0 8px 22px rgba(232,85,110,.4);transition:.2s;
+  }
+  .roll-btn:active{transform:scale(.97)}
+  .roll-btn:disabled{opacity:.6;cursor:default}
+  .roll-btn .dice-ico{display:inline-block;margin-right:6px}
+
+  /* 结果卡 */
+  .result-card{
+    background:var(--card);border-radius:24px;padding:0;box-shadow:var(--shadow);
+    margin-bottom:16px;overflow:hidden;max-height:0;opacity:0;transition:max-height .5s ease,opacity .4s ease,margin .4s;
+  }
+  .result-card.show{max-height:600px;opacity:1;padding:20px 18px}
+  .result-tags{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:16px}
+  .tag{font-size:12px;font-weight:700;padding:6px 14px;border-radius:20px;color:#fff}
+  .tag.who{background:linear-gradient(135deg,#ff9db0,#ff6b81)}
+  .tag.type{background:linear-gradient(135deg,#ffb3c1,#ff8fa3)}
+  .tag.level{background:linear-gradient(135deg,#ffc9a3,#ff9e8a)}
+  .q-text{font-size:19px;line-height:1.6;font-weight:700;text-align:center;color:var(--ink);padding:6px 4px 4px;min-height:56px}
+  .q-hint{text-align:center;font-size:12px;color:var(--muted);margin-top:8px}
+  .result-actions{display:flex;gap:10px;margin-top:18px}
+  .btn{flex:1;padding:13px;border:0;border-radius:14px;font-size:14px;font-weight:800;cursor:pointer;transition:.2s}
+  .btn:active{transform:scale(.97)}
+  .btn-done{background:linear-gradient(135deg,var(--pink),var(--deep));color:#fff;box-shadow:0 6px 16px rgba(232,85,110,.3)}
+  .btn-skip{background:#fff0f3;color:var(--deep);border:1.5px solid #f7ccd5}
+  .btn-skip:disabled{opacity:.4;cursor:default}
+  .btn-next{background:linear-gradient(135deg,#ffb3c1,#ff8fa3);color:#fff}
+
+  /* 底部工具条 */
+  .toolbar{display:flex;gap:10px;margin-top:4px}
+  .tool{
+    flex:1;background:rgba(255,255,255,.8);border:1.5px solid #f7d7de;border-radius:16px;
+    padding:12px 6px;text-align:center;cursor:pointer;transition:.2s;color:var(--ink);font-size:12px;font-weight:700;
+  }
+  .tool:active{transform:scale(.96)}
+  .tool .t-ico{font-size:20px;display:block;margin-bottom:3px}
+
+  /* 弹窗 */
+  .modal{position:fixed;inset:0;background:rgba(90,58,66,.45);z-index:20;display:none;align-items:flex-end;justify-content:center;backdrop-filter:blur(3px)}
+  .modal.open{display:flex}
+  .sheet{
+    width:100%;max-width:460px;max-height:86vh;overflow-y:auto;background:var(--cream);
+    border-radius:26px 26px 0 0;padding:22px 18px 30px;animation:slideUp .3s ease;
+  }
+  @keyframes slideUp{from{transform:translateY(60px);opacity:0}to{transform:translateY(0);opacity:1}}
+  .sheet-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+  .sheet-head h3{margin:0;font-size:18px;color:var(--deep)}
+  .close-x{border:0;background:#fff0f3;color:var(--deep);width:32px;height:32px;border-radius:50%;font-size:18px;cursor:pointer;font-weight:700}
+  .field{margin-bottom:16px}
+  .field label{display:block;font-size:12px;color:var(--muted);font-weight:700;margin-bottom:6px}
+  .field input[type=text],.field textarea,.field select{
+    width:100%;border:1.5px solid #f7d7de;border-radius:12px;padding:10px 12px;font-size:14px;font-family:inherit;color:var(--ink);background:#fff;outline:none;
+  }
+  .field input:focus,.field textarea:focus{border-color:var(--pink)}
+  .field textarea{resize:vertical;min-height:70px}
+  .row{display:flex;gap:10px}
+  .row .field{flex:1}
+  .save-btn{width:100%;padding:13px;border:0;border-radius:14px;background:linear-gradient(135deg,var(--pink),var(--deep));color:#fff;font-size:15px;font-weight:800;cursor:pointer}
+  .switch-row{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #f7d7de}
+  .switch-row span{font-size:14px;font-weight:600}
+  .switch{position:relative;width:46px;height:26px;background:#f7ccd5;border-radius:20px;cursor:pointer;transition:.2s}
+  .switch.on{background:var(--pink)}
+  .switch::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 2px 5px rgba(0,0,0,.15)}
+  .switch.on::after{left:23px}
+  .custom-list{margin:8px 0 16px}
+  .custom-item{background:#fff;border-radius:12px;padding:10px 12px;margin-bottom:8px;font-size:13px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+  .custom-item .ci-meta{font-size:11px;color:var(--muted)}
+  .custom-item .del{border:0;background:#fff0f3;color:var(--deep);border-radius:8px;padding:4px 9px;cursor:pointer;font-size:12px}
+  .empty-tip{text-align:center;color:var(--muted);font-size:13px;padding:20px 0}
+
+  /* 历史 */
+  .hist-item{background:#fff;border-radius:12px;padding:10px 12px;margin-bottom:8px;font-size:13px;line-height:1.5}
+  .hist-item .h-meta{font-size:11px;color:var(--muted);margin-bottom:3px}
+  .hist-item .h-q{font-weight:600}
+  .hist-item .h-res{float:right;font-size:11px;font-weight:700}
+  .h-res.ok{color:#3aa981}.h-res.no{color:var(--muted)}
+
+  /* 提示 */
+  .toast{position:fixed;bottom:30px;left:50%;transform:translateX(-50%) translateY(20px);background:rgba(90,58,66,.92);color:#fff;padding:11px 20px;border-radius:20px;font-size:13px;z-index:30;opacity:0;transition:.3s;pointer-events:none;white-space:nowrap}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  .spin-flash{animation:flash .6s ease}
+  @keyframes flash{0%,100%{box-shadow:var(--shadow)}50%{box-shadow:0 0 0 6px rgba(255,107,129,.2),var(--shadow)}}
+
+  .footer-note{text-align:center;font-size:11px;color:var(--muted);margin-top:22px;line-height:1.7}
+</style>
+</head>
+<body>
+<div class="bg-hearts" id="bgHearts"></div>
+
+<div class="wrap">
+  <header>
+    <div class="logo">💕 心动<b>骰子</b></div>
+    <div class="subtitle">真心话 · 大冒险 · 甜蜜任务</div>
+  </header>
+
+  <!-- 记分板 -->
+  <div class="scoreboard">
+    <div class="player active" id="player0">
+      <div class="avatar">👦</div>
+      <div class="pname" id="name0">他</div>
+      <div class="pscore"><span id="score0">0</span> <small>分</small></div>
+      <div class="pass-badge" id="pass0">🎫 免做卡 ×1</div>
+    </div>
+    <div class="vs">VS</div>
+    <div class="player" id="player1">
+      <div class="avatar">👧</div>
+      <div class="pname" id="name1">她</div>
+      <div class="pscore"><span id="score1">0</span> <small>分</small></div>
+      <div class="pass-badge" id="pass1">🎫 免做卡 ×1</div>
+    </div>
+  </div>
+
+  <!-- 尺度上限 -->
+  <p class="section-title">本局尺度上限（骰子只会在上限内随机）</p>
+  <div class="levels" id="levels">
+    <div class="level" data-lv="0"><span class="ico">🌱</span>温柔</div>
+    <div class="level" data-lv="1"><span class="ico">🌸</span>暧昧</div>
+    <div class="level" data-lv="2"><span class="ico">🔥</span>火热</div>
+    <div class="level on" data-lv="3"><span class="ico">⭐</span>限定</div>
+  </div>
+
+  <!-- 骰子区 -->
+  <div class="dice-area" id="diceArea">
+    <div class="dice-row">
+      <div class="die-col">
+        <div class="die-label">谁来做</div>
+        <div class="die-tilt"><div class="die-cube" id="dieA"></div></div>
+      </div>
+      <div class="die-col">
+        <div class="die-label">做什么</div>
+        <div class="die-tilt"><div class="die-cube" id="dieB"></div></div>
+      </div>
+      <div class="die-col">
+        <div class="die-label">多大胆</div>
+        <div class="die-tilt"><div class="die-cube" id="dieC"></div></div>
+      </div>
+    </div>
+    <button class="roll-btn" id="rollBtn"><span class="dice-ico">🎲</span>掷 骰 子</button>
+  </div>
+
+  <!-- 结果卡 -->
+  <div class="result-card" id="resultCard">
+    <div class="result-tags">
+      <span class="tag who" id="tagWho">👦 他</span>
+      <span class="tag type" id="tagType">💬 真心话</span>
+      <span class="tag level" id="tagLevel">🌸 暧昧</span>
+    </div>
+    <div class="q-text" id="qText">题目</div>
+    <div class="q-hint" id="qHint">完成后记得点下面的按钮哦</div>
+    <div class="result-actions" id="resultActions">
+      <button class="btn btn-done" id="doneBtn">✅ 完成 +1</button>
+      <button class="btn btn-skip" id="skipBtn">⏭️ 跳过</button>
+    </div>
+  </div>
+
+  <!-- 工具条 -->
+  <div class="toolbar">
+    <div class="tool" id="historyTool"><span class="t-ico">📜</span>历史</div>
+    <div class="tool" id="customTool"><span class="t-ico">✏️</span>自定义题库</div>
+    <div class="tool" id="settingsTool"><span class="t-ico">⚙️</span>设置</div>
+  </div>
+
+  <div class="footer-note">💗 🔥 火热 / ⭐ 限定档含成人向内容，请确认双方均已成年并自愿<br>尊重彼此边界，随时可以跳过或用禁区词过滤 · 数据仅保存在本机</div>
+</div>
+
+<!-- 设置弹窗 -->
+<div class="modal" id="settingsModal">
+  <div class="sheet">
+    <div class="sheet-head"><h3>⚙️ 设置</h3><button class="close-x" data-close>✕</button></div>
+    <div class="field">
+      <label>玩家昵称</label>
+      <div class="row">
+        <div class="field"><input type="text" id="setName0" placeholder="他"></div>
+        <div class="field"><input type="text" id="setName1" placeholder="她"></div>
+      </div>
+    </div>
+    <div class="switch-row"><span>🔊 音效</span><div class="switch on" id="soundSwitch"></div></div>
+    <div class="field" style="margin-top:16px">
+      <label>禁区关键词（用逗号分隔，含这些词的题目不会出现）</label>
+      <textarea id="setForbidden" placeholder="例如：前任,ex,前女友"></textarea>
+    </div>
+    <button class="save-btn" id="saveSettings">保存设置</button>
+    <button class="save-btn" id="resetGame" style="background:#fff0f3;color:var(--deep);margin-top:10px">🔄 重置本局（分数归零）</button>
+  </div>
+</div>
+
+<!-- 自定义题库弹窗 -->
+<div class="modal" id="customModal">
+  <div class="sheet">
+    <div class="sheet-head"><h3>✏️ 自定义题库</h3><button class="close-x" data-close>✕</button></div>
+    <div class="row">
+      <div class="field"><label>类型</label><select id="cusType"><option value="truth">💬 真心话</option><option value="dare">😈 大冒险</option><option value="sweet">💋 甜蜜任务</option></select></div>
+      <div class="field"><label>尺度</label><select id="cusLevel"><option value="0">🌱 温柔</option><option value="1">🌸 暧昧</option><option value="2">🔥 火热</option><option value="3">⭐ 限定</option></select></div>
+    </div>
+    <div class="field"><label>题目内容</label><textarea id="cusText" placeholder="写下你们自己的题目…"></textarea></div>
+    <button class="save-btn" id="addCustom">＋ 添加题目</button>
+    <p class="section-title" style="margin:20px 0 8px 0">我的题目（<span id="customCount">0</span>）</p>
+    <div class="custom-list" id="customList"></div>
+  </div>
+</div>
+
+<!-- 历史弹窗 -->
+<div class="modal" id="historyModal">
+  <div class="sheet">
+    <div class="sheet-head"><h3>📜 本局记录</h3><button class="close-x" data-close>✕</button></div>
+    <div id="historyList"></div>
+    <button class="save-btn" id="clearHistory" style="background:#fff0f3;color:var(--deep);margin-top:10px">清空记录</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ 题库 ============ */
+const LEVEL_NAME = ['🌱 温柔','🌸 暧昧','🔥 火热','⭐ 限定'];
+const TYPE_NAME  = {truth:'💬 真心话',dare:'😈 大冒险',sweet:'💋 甜蜜任务'};
+const TYPE_ICON  = {truth:'💬',dare:'😈',sweet:'💋'};
+const TYPE_SCORE = {truth:1,dare:2,sweet:1};
+
+const BANK = {
+  truth:{
+    0:[
+      "你最喜欢我身上的哪个小细节？",
+      "如果用一个词形容我，你会用哪个词？",
+      "我做过什么事让你觉得特别安心？",
+      "你手机里存了我哪张照片？为什么是那张？",
+      "你最喜欢我叫你什么？",
+      "你觉得我们之间最默契的瞬间是什么？",
+      "我最让你心动的瞬间是哪一次？",
+      "你希望我们如何度过一个周末？",
+      "我说的哪句话你一直记得？",
+      "你觉得我们之间最珍贵的是什么？",
+      "你最喜欢我哪种样子？撒娇、认真还是微笑？",
+      "你最想听我对你说的一句话是什么？",
+      "你什么时候开始觉得「就是TA了」？",
+      "如果给这段感情打分，1到10你会打几分？"
+    ],
+    1:[
+      "你有没有想过亲我？在哪一刻？",
+      "我做什么的时候你会心跳加速？",
+      "你最喜欢我用哪种语气跟你说话？",
+      "我们牵手时，你记得是谁先握紧的吗？",
+      "你最想听我对你说哪句话？",
+      "我身上哪个地方最吸引你？",
+      "你最想让我用什么眼神看你？",
+      "我靠近你的时候，你会不会屏住呼吸？",
+      "你希望我们独处时，第一个动作是什么？",
+      "你有没有因为想我而睡不着过？",
+      "你最想在我耳边听到哪三个字？",
+      "如果我主动牵你的手，你会怎么回应？",
+      "你希望我怎样称呼你，会让你脸红？",
+      "我们四目相对时，你脑子里在想什么？",
+      "如果现在可以拥抱我，你会抱多久？",
+      "你有没有认真想过，要把我介绍给家人？"
+    ],
+    2:[
+      "如果用一个画面形容我们的爱情，会是什么？",
+      "你最珍惜我们之间哪一个瞬间？",
+      "你希望我记住你什么样子？",
+      "你最喜欢和我一起做的浪漫小事是什么？",
+      "你觉得我什么时候最有魅力？",
+      "如果这辈子只能实现一个愿望，你会怎么选？",
+      "你最想和我一起去的地方是哪里？",
+      "你还记得第一次心动的感觉吗？",
+      "你希望我们的爱情是什么节奏？",
+      "哪一句话曾让你觉得非我不可？",
+      "你最想让我为你实现的一件事是什么？",
+      "你觉得我们最适合怎样相处？",
+      "如果重新相遇，你还会选择我吗？",
+      "你最想把哪段回忆永远珍藏？",
+      "你希望我们老去时是什么模样？",
+      "你最喜欢我身上的哪种品质？",
+      "你有没有一刻觉得，遇见我就很幸运？",
+      "你想对我许下一个什么承诺？",
+      "你最想和我一起完成的浪漫清单是什么？",
+      "你希望我怎样表达，能让你感到被爱？"
+    ],
+    3:[
+      "你最想让我怎样亲吻你？",
+      "描述你幻想中我们最亲密、最忘我的时刻。",
+      "你最想触碰我身体的哪个部位？",
+      "你对我有什么「羞于启齿」的欲望？",
+      "你最想看我穿什么样子？",
+      "你希望我在你耳边说什么，会让你浑身发软？",
+      "如果今晚可以毫无顾忌，你的第一个念头是什么？",
+      "你最喜欢我抚摸你哪里？",
+      "你最想和我一起尝试的亲密方式是什么？",
+      "你觉得我哪个部位最让你着迷？",
+      "你希望我们的亲密有多大胆？",
+      "你想对我做、却一直没敢做的事是什么？",
+      "你最想在我身上留下什么痕迹？",
+      "看着我说一句最露骨的话。",
+      "你幻想过我们在一起的第一个夜晚吗？",
+      "如果给你一次机会，你会怎样主动勾引我？",
+      "你最想让我用什么方式对待你？",
+      "你有没有想过在公共场合偷偷亲近我？",
+      "描述一个让你血脉加速的场景。",
+      "你希望我在亲密时叫你什么？",
+      "你最想把我的什么留在你身上？",
+      "告诉我一个你从未说出口的性幻想。",
+      "如果只能选一种，你最想要我主动还是被动？",
+      "你最想让我在你身上做什么，让你无法拒绝？"
+    ]
+  },
+  dare:{
+    0:[
+      "看着对方的眼睛说「我喜欢你」，坚持10秒。",
+      "给对方一个温暖的拥抱，持续10秒。",
+      "用对方的名字造一句土味情话。",
+      "给对方取一个今天专属的昵称。",
+      "用三个词夸赞对方，每个都要真诚。",
+      "给对方唱一句情歌。",
+      "为对方按揉肩膀30秒。",
+      "用对方的口头禅说一句话。",
+      "给对方发一条夸自己的语音消息。",
+      "闭眼转三圈，然后指着对方说一句情话。",
+      "用夸张的语气朗读一句情诗。",
+      "说出对方的三个优点和一个你羡慕的地方。",
+      "用方言说一句「我爱你」。",
+      "给对方当一分钟的专属摄影师。"
+    ],
+    1:[
+      "凑到对方耳边说一句悄悄话。",
+      "和对方对视30秒，谁先笑谁输。",
+      "轻轻捏一下对方的脸。",
+      "给对方一个飞吻。",
+      "用最撩的语气叫对方的名字。",
+      "给对方一个额头吻。",
+      "背对方起来走三步。",
+      "让对方靠在你肩上，说一句话。",
+      "在对方手心写下一个字，让TA猜。",
+      "用眼神「亲吻」对方。",
+      "轻轻拨开对方额前的头发。",
+      "和对方十指相扣，对视15秒。",
+      "凑近对方闻一闻，夸对方的味道。",
+      "让对方闭眼，你用手指在TA脸上画爱心。",
+      "用气声说一句情话。",
+      "给对方一个公主抱（量力而行）。",
+      "让对方坐到腿上，为你整理头发。",
+      "贴着对方的耳朵轻声呼吸三秒。",
+      "让对方在你脸上选一个地方亲一下。",
+      "用最深情的眼神说「你今天真好看」。"
+    ],
+    2:[
+      "看着对方的眼睛说「你是我最重要的人」，坚持10秒。",
+      "给对方一个深情的拥抱，持续15秒。",
+      "真诚地说出对方三个最打动你的优点。",
+      "为对方唱一首完整的情歌。",
+      "给对方写一封三行情书，当场读出来。",
+      "和对方十指相扣，安静对视20秒。",
+      "模仿第一次约会时对方的穿搭和语气。",
+      "说出你们之间一个只有彼此懂的梗。",
+      "给对方起一个一辈子专属的爱称。",
+      "闭眼，凭感觉描述对方此刻的表情。",
+      "用三个形容词向对方表白。",
+      "为对方按摩肩膀3分钟，边按边聊天。",
+      "和对方一起完成一个默契问答。",
+      "把对方的名字写进一句浪漫的话里。",
+      "给对方一个大大的、真诚的拥抱。",
+      "对着镜头大声说「我爱TA」。",
+      "为对方读一段你最喜欢的诗句。",
+      "和对方一起哼唱一首情歌。",
+      "认真告诉对方，你最感谢TA的一件事。",
+      "牵着对方的手，散步一分钟不说话。"
+    ],
+    3:[
+      "给对方一个至少30秒的法式热吻。",
+      "为对方宽衣一件，动作要慢。",
+      "亲吻对方的锁骨，并说一句情话。",
+      "把对方搂到怀里，紧紧贴住。",
+      "抚摸对方的身体，从肩膀到腰。",
+      "在对方耳边说一句最露骨的话。",
+      "亲吻对方的耳垂。",
+      "让对方坐在你腿上，双手环抱TA的腰。",
+      "用嘴唇从对方的额头一路吻到下巴。",
+      "把对方抱起来，放到床上或沙发上。",
+      "为对方按摩，手法要带着挑逗。",
+      "解开对方的一颗纽扣。",
+      "和对方十指相扣，亲吻每一根手指。",
+      "亲吻对方的后颈。",
+      "用眼神和嘴唇告诉对方「我想要你」。",
+      "让对方躺下，你俯身靠近。",
+      "轻轻咬一下对方的耳垂。",
+      "把脸埋在对方颈窝，深呼吸。",
+      "亲吻对方的眉心、鼻尖和嘴唇。",
+      "让对方帮你脱掉一件衣服。",
+      "用最撩的姿势靠在对方身上。",
+      "把对方的手放在你的心口，说一句真心话。",
+      "在对方腰间轻轻挠一下，然后抱紧。",
+      "亲吻对方的肩膀，一路到脖子。"
+    ]
+  },
+  sweet:{
+    0:[
+      "为对方揉肩1分钟。",
+      "给对方讲一个你珍藏的笑话。",
+      "一起拍一张自拍，做出相同的表情。",
+      "说出对方今天做得好的三件事。",
+      "一起回忆第一次约会的细节。",
+      "给对方倒一杯水，双手递上。",
+      "互相捶背30秒。",
+      "为对方泡一杯茶，等TA喝完。",
+      "一起看一张旧照片，讲讲那时候的故事。",
+      "给对方写一封三行的情书。",
+      "一起选一首歌，作为你们的「主题曲」。",
+      "一起规划下一次约会的路线。",
+      "为对方按摩太阳穴30秒。",
+      "一起对着镜头说「我们很幸福」。"
+    ],
+    1:[
+      "为对方涂护手霜，慢慢按摩。",
+      "给对方喂一口零食。",
+      "用肢体比划一个词，让对方猜。",
+      "互相为对方整理发型，并夸赞。",
+      "给对方发一段30秒的语音情话。",
+      "为对方按摩头皮1分钟。",
+      "一起靠在一起看一段浪漫电影片段。",
+      "给对方喂水，亲手递到嘴边。",
+      "互相为对方涂一次护唇膏。",
+      "一起完成一个「你画我猜」。",
+      "让对方靠在你肩上，为TA轻轻捶腿。",
+      "给对方写一封只属于TA的短信。",
+      "一起闭眼，同时说出对方的生日。",
+      "为对方系好鞋带。",
+      "一起拍一张额头贴额头的自拍。",
+      "一起把手机壁纸换成你们的合照。"
+    ],
+    2:[
+      "一起规划一次完美的约会行程。",
+      "互相说出对方最让你骄傲的三个瞬间。",
+      "一起看一部浪漫电影，靠在一起。",
+      "为对方泡一杯热饮，端到手边。",
+      "一起散步，聊聊最近的心事。",
+      "互相为对方按摩头部，放松一下。",
+      "一起翻看相册，讲讲每张照片的故事。",
+      "为对方准备一顿简单的晚餐或点心。",
+      "一起写一份属于你们的旅行清单。",
+      "相拥着听一首你们都喜欢的歌。",
+      "给对方写一封写给未来的信。",
+      "一起看日落（或窗外的夜色）。",
+      "为对方梳头，边梳边夸赞。",
+      "一起完成一件小事，比如拼图或做饭。",
+      "互相说说彼此最想改掉的小习惯。",
+      "一起定下这周的一个小目标。",
+      "给对方一个专注的、不看手机的十分钟。",
+      "一起回忆你们第一次见面的场景。",
+      "为对方揉揉眼睛，让TA放松。",
+      "一起对着天空（或窗外）许个愿。"
+    ],
+    3:[
+      "为对方全身按摩，每一寸都要照顾到。",
+      "一起泡个澡，互相搓背。",
+      "关灯后，相拥着探索彼此的身体。",
+      "给对方一次难忘的亲密体验。",
+      "一起看一部浪漫电影，然后做你们想做的事。",
+      "为对方准备一个惊喜的「今晚」。",
+      "相拥入眠，睡前说三句最想说的话。",
+      "一起设计一句只属于你们的亲密暗号。",
+      "为对方吹干头发，动作要温柔而缓慢。",
+      "一起躺下，聊你们最私密的愿望。",
+      "给对方一个「满分恋人」的评分和理由。",
+      "把今晚的亲密瞬间记下来。",
+      "一起许一个关于你们未来的愿望。",
+      "为对方准备一次浪漫的惊喜。",
+      "互相为对方宽衣，只留最贴身的衣物。",
+      "把对方抱进怀里，轻轻吻TA的额头到锁骨。",
+      "一起关灯，只留下彼此的呼吸和心跳。",
+      "为对方准备一个烛光夜晚，慢慢来。",
+      "一起探索对方身体的每一寸，温柔而专注。",
+      "相拥着，告诉对方你最想被怎样对待。"
+    ]
+  }
+};
+
+/* ============ 骰子面配置 ============ */
+const FACES = {
+  A:[{i:'👦',t:'他'},{i:'👧',t:'她'},{i:'💑',t:'一起'},{i:'🔀',t:'随机'}],
+  B:[{i:'💬',t:'真心话'},{i:'😈',t:'大冒险'},{i:'💋',t:'甜蜜'},{i:'🎁',t:'惊喜'}],
+  C:[{i:'🌱',t:'温柔'},{i:'🌸',t:'暧昧'},{i:'🔥',t:'火热'},{i:'⭐',t:'限定'}]
+};
+const LAND_Y = [0,-90,-180,90]; // 各面对应落地旋转角
+
+/* ============ 状态 ============ */
+const DEF = {
+  names:['他','她'], scores:[0,0], passes:[1,1],
+  maxLevel:3, sound:true, forbidden:[],
+  custom:[], history:[], recent:[]
+};
+let S = load();
+let rolling=false, currentResult=null;
+
+function load(){
+  try{const d=JSON.parse(localStorage.getItem('heartDice')||'null');if(d)return Object.assign({},DEF,d);}catch(e){}
+  return JSON.parse(JSON.stringify(DEF));
+}
+function save(){localStorage.setItem('heartDice',JSON.stringify(S));}
+function randInt(a,b){return a+Math.floor(Math.random()*(b-a+1));}
+function shuffle(arr){for(let i=arr.length-1;i>0;i--){const j=randInt(0,i);[arr[i],arr[j]]=[arr[j],arr[i]];}return arr;}
+
+/* ============ 音效 ============ */
+let audioCtx=null;
+function beep(freq,dur,type='sine'){
+  if(!S.sound)return;
+  try{
+    audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+    const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(.0001,audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(.18,audioCtx.currentTime+.02);
+    g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+dur);
+    o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+dur);
+  }catch(e){}
+}
+function soundRoll(){beep(440,.08);setTimeout(()=>beep(560,.08),130);setTimeout(()=>beep(700,.1),260);}
+function soundDone(){beep(660,.1);setTimeout(()=>beep(880,.18),120);}
+function soundSkip(){beep(300,.18,'triangle');}
+
+/* ============ 初始化骰子面 ============ */
+function buildDie(el,faces,decoSide){
+  const pos=['f0','f1','f2','f3','f4','f5'];
+  faces.forEach((f,idx)=>{
+    const d=document.createElement('div');
+    d.className='die-face '+pos[idx];
+    d.innerHTML=`<span class="f-ico">${f.i}</span><span class="f-txt">${f.t}</span>`;
+    el.appendChild(d);
+  });
+  for(let k=4;k<6;k++){
+    const d=document.createElement('div');
+    d.className='die-face deco '+pos[k];
+    d.innerHTML=`<span class="f-ico">${k===4?'💗':'💕'}</span>`;
+    el.appendChild(d);
+  }
+}
+buildDie(document.getElementById('dieA'),FACES.A);
+buildDie(document.getElementById('dieB'),FACES.B);
+buildDie(document.getElementById('dieC'),FACES.C);
+
+/* ============ 背景爱心 ============ */
+(function(){
+  const box=document.getElementById('bgHearts');
+  const chars=['❤','💕','💗','💖'];
+  for(let i=0;i<14;i++){
+    const s=document.createElement('span');
+    s.textContent=chars[randInt(0,chars.length-1)];
+    s.style.left=randInt(0,100)+'%';
+    s.style.top=randInt(20,120)+'%';
+    s.style.fontSize=randInt(16,34)+'px';
+    s.style.animationDelay=(Math.random()*9)+'s';
+    s.style.animationDuration=(7+Math.random()*5)+'s';
+    box.appendChild(s);
+  }
+})();
+
+/* ============ 渲染 ============ */
+function render(){
+  for(let i=0;i<2;i++){
+    document.getElementById('name'+i).textContent=S.names[i];
+    document.getElementById('score'+i).textContent=S.scores[i];
+    const pass=document.getElementById('pass'+i);
+    pass.textContent=S.passes[i]>0?'🎫 免做卡 ×'+S.passes[i]:'🎫 免做卡已用完';
+    pass.classList.toggle('empty',S.passes[i]<=0);
+  }
+  document.querySelectorAll('.level').forEach(el=>{
+    const lv=+el.dataset.lv;
+    el.classList.toggle('on',lv===S.maxLevel);
+    el.classList.toggle('locked',lv>S.maxLevel);
+  });
+  document.getElementById('soundSwitch').classList.toggle('on',S.sound);
+  document.getElementById('setName0').value=S.names[0];
+  document.getElementById('setName1').value=S.names[1];
+  document.getElementById('setForbidden').value=S.forbidden.join(',');
+  renderCustom();
+}
+
+function renderCustom(){
+  const list=document.getElementById('customList');
+  document.getElementById('customCount').textContent=S.custom.length;
+  if(!S.custom.length){list.innerHTML='<div class="empty-tip">还没有自定义题目，添加后会和内置题库一起随机出现～</div>';return;}
+  list.innerHTML=S.custom.map((c,i)=>{
+    const meta=TYPE_NAME[c.type]+' · '+LEVEL_NAME[c.level];
+    return `<div class="custom-item"><div><div>${escapeHtml(c.text)}</div><div class="ci-meta">${meta}</div></div><button class="del" data-i="${i}">删除</button></div>`;
+  }).join('');
+  list.querySelectorAll('.del').forEach(b=>b.onclick=()=>{
+    S.custom.splice(+b.dataset.i,1);save();renderCustom();toast('已删除');
+  });
+}
+function escapeHtml(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+/* ============ 抽题 ============ */
+function pickQuestion(type,level){
+  let pool=[...BANK[type][level]];
+  S.custom.filter(c=>c.type===type&&c.level===level).forEach(c=>pool.push(c.text));
+  const forb=S.forbidden.map(w=>w.trim()).filter(Boolean);
+  let safe=pool.filter(q=>!forb.some(w=>q.includes(w)));
+  if(!safe.length)safe=pool.length?pool:['（该分类暂无题目，请在自定义题库添加）'];
+  // 优先避开最近出过的
+  let fresh=safe.filter(q=>!S.recent.includes(q));
+  if(!fresh.length){fresh=safe;S.recent=[];}
+  const q=fresh[randInt(0,fresh.length-1)];
+  S.recent.push(q);if(S.recent.length>12)S.recent.shift();
+  save();
+  return q;
+}
+
+/* ============ 掷骰 ============ */
+function roll(){
+  if(rolling)return;
+  rolling=true;
+  const btn=document.getElementById('rollBtn');
+  btn.disabled=true;btn.innerHTML='<span class="dice-ico">🎲</span>掷骰中…';
+  document.getElementById('resultCard').classList.remove('show');
+  document.getElementById('diceArea').classList.add('spin-flash');
+  soundRoll();
+  beep(220,.6,'triangle');
+
+  const a=randInt(0,3),b=randInt(0,3),c=randInt(0,S.maxLevel);
+  const spins=4+randInt(0,2);
+  spinDie('dieA',a,spins);spinDie('dieB',b,spins+1);spinDie('dieC',c,spins+2);
+
+  setTimeout(()=>{
+    let whoIdx=a;
+    if(FACES.A[a].t==='随机')whoIdx=randInt(0,2);
+    const whoTxt=FACES.A[whoIdx].t; // 他/她/一起
+    let type;
+    if(FACES.B[b].t==='惊喜')type=['truth','dare','sweet'][randInt(0,2)];
+    else type=['truth','dare','sweet'][b];
+    const level=c;
+    const q=pickQuestion(type,level);
+    currentResult={who:whoIdx,type,level,q};
+
+    const whoIcon=whoIdx===2?'💑':(whoIdx===0?'👦':'👧');
+    document.getElementById('tagWho').textContent=whoIcon+' '+whoTxt;
+    document.getElementById('tagType').textContent=TYPE_NAME[type];
+    document.getElementById('tagLevel').textContent=LEVEL_NAME[level];
+    document.getElementById('qText').textContent=q;
+    document.getElementById('qText').style.color='var(--ink)';
+    // 许愿彩蛋
+    if(/愿望|秘密|暗号/.test(q))showToast('✨ 悄悄话时间到～');
+
+    const points=TYPE_SCORE[type];
+    document.getElementById('doneBtn').textContent=`✅ 完成 +${points}`;
+    const skipBtn=document.getElementById('skipBtn');
+    const canSkip=whoIdx===2 ? (S.passes[0]>0||S.passes[1]>0) : S.passes[whoIdx]>0;
+    skipBtn.disabled=!canSkip;
+    skipBtn.textContent=canSkip?'⏭️ 跳过（用免做卡）':'⏭️ 免做卡已用完';
+
+    document.getElementById('resultActions').innerHTML=
+      `<button class="btn btn-done" id="doneBtn">✅ 完成 +${points}</button>`+
+      `<button class="btn btn-skip" id="skipBtn" ${canSkip?'':'disabled'}>⏭️ ${canSkip?'跳过（用免做卡）':'免做卡已用完'}</button>`;
+    bindResultButtons();
+
+    const card=document.getElementById('resultCard');
+    card.classList.add('show');
+    setTimeout(()=>card.scrollIntoView({behavior:'smooth',block:'nearest'}),120);
+    soundDone();
+    rolling=false;
+    btn.disabled=false;btn.innerHTML='<span class="dice-ico">🎲</span>再掷一次';
+    document.getElementById('diceArea').classList.remove('spin-flash');
+    highlightPlayer(whoIdx===2?-1:whoIdx);
+  },2100);
+}
+
+function spinDie(id,faceIdx,spins){
+  const cube=document.getElementById(id);
+  cube.style.transition='transform 1.9s cubic-bezier(.18,.75,.2,1)';
+  cube.style.transform=`rotateY(${spins*360+LAND_Y[faceIdx]}deg)`;
+}
+
+function bindResultButtons(){
+  document.getElementById('doneBtn').onclick=()=>finish(true);
+  document.getElementById('skipBtn').onclick=()=>finish(false);
+}
+
+function finish(done){
+  if(!currentResult)return;
+  const {who,type,level,q}=currentResult;
+  const points=TYPE_SCORE[type];
+  if(done){
+    if(who===2){S.scores[0]+=points;S.scores[1]+=points;}
+    else S.scores[who]+=points;
+    S.history.unshift({t:Date.now(),who,type,level,q,ok:true,pts:points});
+    soundDone();showToast(who===2?'💑 两人都 +'+points:'🎉 +'+points+' 分！');
+  }else{
+    if(who===2){
+      // 两人一起时，优先扣有卡的人
+      if(S.passes[0]>0)S.passes[0]--;else if(S.passes[1]>0)S.passes[1]--;
+    }else if(S.passes[who]>0)S.passes[who]--;
+    S.history.unshift({t:Date.now(),who,type,level,q,ok:false,pts:0});
+    soundSkip();showToast('🎫 使用免做卡，跳过');
+  }
+  save();render();
+  document.getElementById('resultCard').classList.remove('show');
+  currentResult=null;
+  if(done)showToast('再来一局吧 🎲');
+}
+
+function highlightPlayer(idx){
+  for(let i=0;i<2;i++)document.getElementById('player'+i).classList.toggle('active',idx===-1||i===idx);
+}
+
+/* ============ 弹窗 ============ */
+function openModal(id){document.getElementById(id).classList.add('open');}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('.modal').classList.remove('open'));
+document.querySelectorAll('.modal').forEach(m=>m.onclick=e=>{if(e.target===m)m.classList.remove('open');});
+
+document.getElementById('historyTool').onclick=()=>{renderHistory();openModal('historyModal');};
+document.getElementById('customTool').onclick=()=>{renderCustom();openModal('customModal');};
+document.getElementById('settingsTool').onclick=()=>{render();openModal('settingsModal');};
+
+function renderHistory(){
+  const box=document.getElementById('historyList');
+  if(!S.history.length){box.innerHTML='<div class="empty-tip">还没有记录，先掷一局吧～</div>';return;}
+  box.innerHTML=S.history.map(h=>{
+    const whoTxt=h.who===2?'💑 一起':(h.who===0?'👦 他':'👧 她');
+    const time=new Date(h.t).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});
+    return `<div class="hist-item"><div class="h-meta">${time} · ${whoTxt} · ${TYPE_NAME[h.type]} · ${LEVEL_NAME[h.level]}</div><div class="h-q">${escapeHtml(h.q)}</div><span class="h-res ${h.ok?'ok':'no'}">${h.ok?'完成 +'+h.pts:'跳过'}</span></div>`;
+  }).join('');
+}
+
+document.getElementById('addCustom').onclick=()=>{
+  const text=document.getElementById('cusText').value.trim();
+  if(!text){toast('请先写下题目');return;}
+  S.custom.push({type:document.getElementById('cusType').value,level:+document.getElementById('cusLevel').value,text});
+  document.getElementById('cusText').value='';
+  save();renderCustom();soundDone();toast('已添加 ✓');
+};
+document.getElementById('saveSettings').onclick=()=>{
+  S.names[0]=document.getElementById('setName0').value.trim()||'他';
+  S.names[1]=document.getElementById('setName1').value.trim()||'她';
+  S.forbidden=document.getElementById('setForbidden').value.split(/[,，]/).map(w=>w.trim()).filter(Boolean);
+  save();render();closeModal('settingsModal');soundDone();toast('设置已保存 ✓');
+};
+document.getElementById('soundSwitch').onclick=function(){S.sound=!S.sound;this.classList.toggle('on',S.sound);save();beep(660,.1);};
+document.getElementById('resetGame').onclick=()=>{
+  if(!confirm('确定重置本局吗？分数和免做卡将归零，记录会保留。'))return;
+  S.scores=[0,0];S.passes=[1,1];S.recent=[];save();render();closeModal('settingsModal');toast('已重置');
+};
+document.getElementById('clearHistory').onclick=()=>{
+  if(!confirm('确定清空所有记录吗？'))return;
+  S.history=[];save();renderHistory();toast('记录已清空');
+};
+
+/* 尺度上限 */
+document.querySelectorAll('.level').forEach(el=>el.onclick=()=>{
+  S.maxLevel=+el.dataset.lv;save();render();beep(520,.08);
+  toast('尺度上限：'+LEVEL_NAME[S.maxLevel]);
+});
+
+/* ============ 提示 ============ */
+let toastTimer=null;
+function showToast(msg){
+  const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),1800);
+}
+
+/* 事件绑定 */
+document.getElementById('rollBtn').onclick=roll;
+bindResultButtons();
+render();
+// 初始骰面朝前
+['dieA','dieB','dieC'].forEach(id=>{document.getElementById(id).style.transform='rotateY(0deg)';});
+</script>
+</body>
+</html>
